@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#080a0f">
+  <title>Школьное расписание</title>
+  <style>
+    :root {
+      --bg-base: #080a0f;
+      --glass-bg: rgba(19, 24, 37, 0.62);
+      --glass-bg-elevated: rgba(25, 32, 49, 0.76);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+      --accent: #5b8cff;
+      --accent-soft: rgba(91, 140, 255, 0.16);
+      --live: #22d3a6;
+      --live-soft: rgba(34, 211, 166, 0.16);
+      --next: #a78bfa;
+      --next-soft: rgba(167, 139, 250, 0.16);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --text-primary: #f3f6fc;
+      --text-secondary: #98a4be;
+      --text-muted: #616d86;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --transition: 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      min-height: 100dvh;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
+    }
+
+    .bg-glow {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(95px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.55;
+    }
+
+    .bg-glow-1 {
+      width: 280px;
+      height: 280px;
+      top: -70px;
+      left: -60px;
+      background: radial-gradient(circle, rgba(91, 140, 255, 0.42), transparent 70%);
+    }
+
+    .bg-glow-2 {
+      width: 300px;
+      height: 300px;
+      bottom: 5%;
+      right: -80px;
+      background: radial-gradient(circle, rgba(34, 211, 166, 0.28), transparent 70%);
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), var(--glass-highlight);
+      border-radius: var(--radius-lg);
+    }
+
+    /* Header */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+    }
+
+    .weekday {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+
+    .date-title {
+      font-size: 1.28rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .clock-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .live-clock {
+      font-size: 1.35rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .today-pill {
+      border: 1px solid rgba(91, 140, 255, 0.35);
+      background: var(--accent-soft);
+      color: #9bb8ff;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform var(--transition), background var(--transition);
+    }
+
+    .today-pill:active {
+      transform: scale(0.95);
+    }
+
+    /* Hero Grid: Current Status + Next Room */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.22fr 0.98fr;
+      gap: 12px;
+    }
+
+    .status-card,
+    .next-room-card {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 132px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .status-card.is-live {
+      border-color: rgba(34, 211, 166, 0.35);
+      box-shadow: 0 12px 30px rgba(34, 211, 166, 0.1), var(--glass-highlight);
+    }
+
+    .next-room-card {
+      background: linear-gradient(155deg, rgba(30, 39, 62, 0.82), rgba(18, 23, 36, 0.72));
+      border-color: rgba(167, 139, 250, 0.28);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .next-room-card::after {
+      content: "";
+      position: absolute;
+      top: -30px;
+      right: -30px;
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(167, 139, 250, 0.25), transparent 70%);
+      pointer-events: none;
+    }
+
+    .card-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-dot.live {
+      background: var(--live);
+      box-shadow: 0 0 10px var(--live);
+      animation: pulseDot 1.8s infinite;
+    }
+
+    .status-dot.upcoming {
+      background: var(--accent);
+    }
+
+    .status-subject {
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.25;
+      margin: 8px 0 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .status-meta {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-wrap {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--live));
+      border-radius: 999px;
+      transition: width 0.6s ease;
+    }
+
+    .next-room-number {
+      font-size: clamp(2rem, 8vw, 2.65rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(135deg, #ffffff 20%, #c4b5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin: 6px 0 4px;
+    }
+
+    .next-room-info {
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Days Navigation */
+    .days-nav {
+      padding: 6px;
+      border-radius: var(--radius-md);
+    }
+
+    .days-tabs {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .day-tab {
+      position: relative;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      height: 40px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: background var(--transition), color var(--transition), transform var(--transition);
+    }
+
+    .day-tab:active {
+      transform: scale(0.94);
+    }
+
+    .day-tab.active {
+      background: var(--glass-bg-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .day-tab .today-indicator {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* Schedule Section */
+    .schedule-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+    }
+
+    .section-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .edit-toggle-btn,
+    .reset-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-secondary);
+      backdrop-filter: blur(12px);
+      transition: all var(--transition);
+    }
+
+    .edit-toggle-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(91, 140, 255, 0.45);
+      color: #a9c4ff;
+    }
+
+    .reset-btn {
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.25);
+      background: var(--danger-soft);
+    }
+
+    .lessons-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Lesson Card */
+    .lesson-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), var(--glass-highlight);
+      animation: fadeSlideUp 0.28s ease both;
+      transition: transform var(--transition), border-color var(--transition), background var(--transition), opacity var(--transition);
+    }
+
+    .lesson-card.is-past {
+      opacity: 0.58;
+    }
+
+    .lesson-card.is-current {
+      background: linear-gradient(135deg, rgba(34, 211, 166, 0.14), rgba(19, 24, 37, 0.78));
+      border-color: rgba(34, 211, 166, 0.48);
+      box-shadow: 0 10px 28px rgba(34, 211, 166, 0.14), var(--glass-highlight);
+    }
+
+    .lesson-card.is-next {
+      background: linear-gradient(135deg, rgba(167, 139, 250, 0.13), rgba(19, 24, 37, 0.76));
+      border-color: rgba(167, 139, 250, 0.42);
+    }
+
+    .lesson-time {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 52px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time-start {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .time-end {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .lesson-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .lesson-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .lesson-num {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-live {
+      background: var(--live-soft);
+      color: var(--live);
+    }
+
+    .badge-next {
+      background: var(--next-soft);
+      color: var(--next);
+    }
+
+    .lesson-subject {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lesson-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .room-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.84rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .lesson-card.is-next .room-pill {
+      background: var(--next-soft);
+      border-color: rgba(167, 139, 250, 0.35);
+      color: #ddd6fe;
+    }
+
+    .lesson-card.is-current .room-pill {
+      background: var(--live-soft);
+      border-color: rgba(34, 211, 166, 0.35);
+      color: #a7f3d0;
+    }
+
+    .card-edit-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .action-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .action-icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .action-icon-btn.delete {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border-color: rgba(248, 113, 113, 0.25);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 34px 18px;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+
+    .add-lesson-btn {
+      width: 100%;
+      height: 48px;
+      border-radius: var(--radius-md);
+      border: 1px dashed rgba(91, 140, 255, 0.45);
+      background: rgba(91, 140, 255, 0.1);
+      color: #a9c4ff;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .add-lesson-btn:active {
+      transform: scale(0.98);
+      background: rgba(91, 140, 255, 0.18);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(4, 6, 10, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @media (min-width: 520px) {
+      .modal-backdrop {
+        align-items: center;
+      }
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+      background: rgba(20, 26, 40, 0.92);
+      animation: fadeSlideUp 0.24s ease;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-header h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+      font-size: 1.3rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-group label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .form-group input {
+      width: 100%;
+      height: 44px;
+      padding: 0 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(10, 14, 22, 0.75);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.95rem;
+      color-scheme: dark;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+
+    .form-group input:focus {
+      border-color: var(--accent);
+    }
+
+    .form-error {
+      font-size: 0.82rem;
+      color: var(--danger);
+      margin-bottom: 12px;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .btn-secondary,
+    .btn-primary {
+      height: 44px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: transform var(--transition), opacity var(--transition);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #4373eb);
+      color: #ffffff;
+    }
+
+    .btn-secondary:active,
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.35);
+        opacity: 0.65;
+      }
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 345px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <main class="app">
+    <header class="top-bar glass-card">
+      <div class="date-block">
+        <span id="current-weekday" class="weekday">Понедельник</span>
+        <h1 id="current-date" class="date-title">1 сентября</h1>
+      </div>
+      <div class="clock-block">
+        <div id="live-clock" class="live-clock">08:00</div>
+        <button id="today-btn" class="today-pill hidden" type="button">Сегодня</button>
+      </div>
+    </header>
+
+    <section class="hero-grid" aria-label="Текущий урок и следующий кабинет">
+      <article id="status-card" class="status-card glass-card">
+        <div class="card-label">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="status-label">Сейчас</span>
+        </div>
+        <div id="status-subject" class="status-subject">—</div>
+        <div id="status-meta" class="status-meta">Нет активных уроков</div>
+        <div id="progress-wrap" class="progress-wrap hidden">
+          <div id="progress-bar" class="progress-bar"></div>
+        </div>
+      </article>
+
+      <article id="next-room-card" class="next-room-card glass-card">
+        <div class="card-label">Следующий кабинет</div>
+        <div id="next-room-number" class="next-room-number">—</div>
+        <div id="next-room-info" class="next-room-info">Нет уроков</div>
+      </article>
+    </section>
+
+    <nav class="days-nav glass-card" aria-label="Выбор дня недели">
+      <div id="days-tabs" class="days-tabs" role="tablist"></div>
+    </nav>
+
+    <section class="schedule-section" aria-label="Список уроков">
+      <div class="section-header">
+        <h2 id="selected-day-title" class="section-title">Расписание</h2>
+        <div class="header-actions">
+          <button id="reset-btn" class="reset-btn hidden" type="button">Сброс</button>
+          <button id="edit-mode-btn" class="edit-toggle-btn" type="button" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+            <span id="edit-btn-text">Изменить</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="lessons-list" class="lessons-list"></div>
+
+      <button id="add-lesson-btn" class="add-lesson-btn hidden" type="button">
+        + Добавить урок
+      </button>
+    </section>
+  </main>
+
+  <div id="lesson-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Редактировать урок</h3>
+        <button id="close-modal-btn" class="close-btn" type="button" aria-label="Закрыть">&times;</button>
+      </div>
+
+      <form id="lesson-form" novalidate>
+        <div class="form-group">
+          <label for="input-subject">Предмет</label>
+          <input id="input-subject" type="text" placeholder="Например, Алгебра" maxlength="48" required>
+        </div>
+
+        <div class="form-group">
+          <label for="input-room">Номер кабинета</label>
+          <input id="input-room" type="text" placeholder="Например, 304" maxlength="16" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="input-start">Начало</label>
+            <input id="input-start" type="time" required>
+          </div>
+          <div class="form-group">
+            <label for="input-end">Окончание</label>
+            <input id="input-end" type="time" required>
+          </div>
+        </div>
+
+        <p id="form-error" class="form-error hidden"></p>
+
+        <div class="modal-actions">
+          <button id="cancel-modal-btn" class="btn-secondary" type="button">Отмена</button>
+          <button class="btn-primary" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "school_schedule_widget_v1";
+
+      const DAYS_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+      const DAYS_FULL = [
+        "Понедельник",
+        "Вторник",
+        "Среда",
+        "Четверг",
+        "Пятница",
+        "Суббота",
+        "Воскресенье"
+      ];
+      const MONTHS_GENITIVE = [
+        "января",
+        "февраля",
+        "марта",
+        "апреля",
+        "мая",
+        "июня",
+        "июля",
+        "августа",
+        "сентября",
+        "октября",
+        "ноября",
+        "декабря"
+      ];
+
+      const DEFAULT_SCHEDULE = {
+        0: [
+          { id: "m1", start: "08:30", end: "09:15", subject: "Алгебра", room: "304" },
+          { id: "m2", start: "09:25", end: "10:10", subject: "Русский язык", room: "212" },
+          { id: "m3", start: "10:30", end: "11:15", subject: "Физика", room: "401" },
+          { id: "m4", start: "11:30", end: "12:15", subject: "История", room: "108" },
+          { id: "m5", start: "12:25", end: "13:10", subject: "Английский язык", room: "205" }
+        ],
+        1: [
+          { id: "t1", start: "08:30", end: "09:15", subject: "Геометрия", room: "304" },
+          { id: "t2", start: "09:25", end: "10:10", subject: "Литература", room: "212" },
+          { id: "t3", start: "10:30", end: "11:15", subject: "Информатика", room: "410" },
+          { id: "t4", start: "11:30", end: "12:15", subject: "Биология", room: "315" },
+          { id: "t5", start: "12:25", end: "13:10", subject: "Физкультура", room: "Спортзал" }
+        ],
+        2: [
+          { id: "w1", start: "08:30", end: "09:15", subject: "Химия", room: "318" },
+          { id: "w2", start: "09:25", end: "10:10", subject: "Алгебра", room: "304" },
+          { id: "w3", start: "10:30", end: "11:15", subject: "Обществознание", room: "108" },
+          { id: "w4", start: "11:30", end: "12:15", subject: "Английский язык", room: "205" },
+          { id: "w5", start: "12:25", end: "13:10", subject: "География", room: "219" }
+        ],
+        3: [
+          { id: "th1", start: "08:30", end: "09:15", subject: "Физика", room: "401" },
+          { id: "th2", start: "09:25", end: "10:10", subject: "Русский язык", room: "212" },
+          { id: "th3", start: "10:30", end: "11:15", subject: "Геометрия", room: "304" },
+          { id: "th4", start: "11:30", end: "12:15", subject: "История", room: "108" },
+          { id: "th5", start: "12:25", end: "13:10", subject: "Информатика", room: "410" }
+        ],
+        4: [
+          { id: "f1", start: "08:30", end: "09:15", subject: "Литература", room: "212" },
+          { id: "f2", start: "09:25", end: "10:10", subject: "Алгебра", room: "304" },
+          { id: "f3", start: "10:30", end: "11:15", subject: "Биология", room: "315" },
+          { id: "f4", start: "11:30", end: "12:15", subject: "Английский язык", room: "205" },
+          { id: "f5", start: "12:25", end: "13:10", subject: "Физкультура", room: "Спортзал" }
+        ],
+        5: [
+          { id: "s1", start: "09:00", end: "09:45", subject: "Физика", room: "401" },
+          { id: "s2", start: "09:55", end: "10:40", subject: "Химия", room: "318" },
+          { id: "s3", start: "10:55", end: "11:40", subject: "География", room: "219" }
+        ],
+        6: []
+      };
+
+      let schedule = loadSchedule();
+      let selectedDayIndex = getTodayDayIndex(new Date());
+      let isEditMode = false;
+      let editingLessonId = null;
+      let lastRenderSignature = "";
+
+      // DOM Elements
+      const elWeekday = document.getElementById("current-weekday");
+      const elDate = document.getElementById("current-date");
+      const elClock = document.getElementById("live-clock");
+      const elTodayBtn = document.getElementById("today-btn");
+
+      const elStatusCard = document.getElementById("status-card");
+      const elStatusDot = document.getElementById("status-dot");
+      const elStatusLabel = document.getElementById("status-label");
+      const elStatusSubject = document.getElementById("status-subject");
+      const elStatusMeta = document.getElementById("status-meta");
+      const elProgressWrap = document.getElementById("progress-wrap");
+      const elProgressBar = document.getElementById("progress-bar");
+
+      const elNextRoomNumber = document.getElementById("next-room-number");
+      const elNextRoomInfo = document.getElementById("next-room-info");
+
+      const elDaysTabs = document.getElementById("days-tabs");
+      const elSelectedDayTitle = document.getElementById("selected-day-title");
+      const elLessonsList = document.getElementById("lessons-list");
+      const elEditModeBtn = document.getElementById("edit-mode-btn");
+      const elEditBtnText = document.getElementById("edit-btn-text");
+      const elResetBtn = document.getElementById("reset-btn");
+      const elAddLessonBtn = document.getElementById("add-lesson-btn");
+
+      const elModal = document.getElementById("lesson-modal");
+      const elModalTitle = document.getElementById("modal-title");
+      const elCloseModalBtn = document.getElementById("close-modal-btn");
+      const elCancelModalBtn = document.getElementById("cancel-modal-btn");
+      const elLessonForm = document.getElementById("lesson-form");
+      const elInputSubject = document.getElementById("input-subject");
+      const elInputRoom = document.getElementById("input-room");
+      const elInputStart = document.getElementById("input-start");
+      const elInputEnd = document.getElementById("input-end");
+      const elFormError = document.getElementById("form-error");
+
+      function getTodayDayIndex(date) {
+        return (date.getDay() + 6) % 7;
+      }
+
+      function cloneDefaultSchedule() {
+        const copy = {};
+        for (let i = 0; i < 7; i++) {
+          copy[i] = DEFAULT_SCHEDULE[i].map((item) => ({ ...item }));
+        }
+        return copy;
+      }
+
+      function loadSchedule() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return cloneDefaultSchedule();
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") return cloneDefaultSchedule();
+
+          const valid = {};
+          for (let i = 0; i < 7; i++) {
+            valid[i] = Array.isArray(parsed[i])
+              ? parsed[i]
+                  .filter((item) => item && item.subject && item.start && item.end)
+                  .map((item, idx) => ({
+                    id: String(item.id || `lesson_${i}_${idx}_${Date.now()}`),
+                    start: String(item.start),
+                    end: String(item.end),
+                    subject: String(item.subject),
+                    room: String(item.room || "—")
+                  }))
+              : [];
+            sortLessons(valid[i]);
+          }
+          return valid;
+        } catch {
+          return cloneDefaultSchedule();
+        }
+      }
+
+      function saveSchedule() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(schedule));
+        } catch {
+          // Ignore quota errors in restricted environments
+        }
+      }
+
+      function timeToSeconds(hhmm) {
+        const [h, m] = hhmm.split(":").map(Number);
+        return (h || 0) * 3600 + (m || 0) * 60;
+      }
+
+      function sortLessons(lessons) {
+        lessons.sort((a, b) => timeToSeconds(a.start) - timeToSeconds(b.start));
+      }
+
+      function padZero(num) {
+        return String(num).padStart(2, "0");
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      function getRealtimeState(now) {
+        const todayIndex = getTodayDayIndex(now);
+        const todayLessons = schedule[todayIndex] || [];
+        const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+        let currentLesson = null;
+        let nextLesson = null;
+        let statusMode = "idle";
+        let progressPercent = 0;
+        let remainingMinutes = 0;
+
+        const currentIdx = todayLessons.findIndex((lesson) => {
+          const s = timeToSeconds(lesson.start);
+          const e = timeToSeconds(lesson.end);
+          return nowSec >= s && nowSec < e;
+        });
+
+        if (currentIdx !== -1) {
+          currentLesson = todayLessons[currentIdx];
+          nextLesson = todayLessons[currentIdx + 1] || null;
+          statusMode = "live";
+
+          const startSec = timeToSeconds(currentLesson.start);
+          const endSec = timeToSeconds(currentLesson.end);
+          progressPercent = Math.min(100, Math.max(0, ((nowSec - startSec) / (endSec - startSec)) * 100));
+          remainingMinutes = Math.max(1, Math.ceil((endSec - nowSec) / 60));
+        } else if (todayLessons.length === 0) {
+          statusMode = "weekend";
+        } else {
+          const nextIdx = todayLessons.findIndex((lesson) => nowSec < timeToSeconds(lesson.start));
+          if (nextIdx !== -1) {
+            nextLesson = todayLessons[nextIdx];
+            statusMode = nextIdx === 0 ? "before" : "break";
+            const startSec = timeToSeconds(nextLesson.start);
+            remainingMinutes = Math.max(1, Math.ceil((startSec - nowSec) / 60));
+          } else {
+            statusMode = "finished";
+          }
+        }
+
+        return {
+          todayIndex,
+          nowSec,
+          currentLesson,
+          nextLesson,
+          statusMode,
+          progressPercent,
+          remainingMinutes
+        };
+      }
+
+      function renderHeader(now, todayIndex) {
+        elWeekday.textContent = DAYS_FULL[todayIndex];
+        elDate.textContent = `${now.getDate()} ${MONTHS_GENITIVE[now.getMonth()]}`;
+        elClock.textContent = `${padZero(now.getHours())}:${padZero(now.getMinutes())}`;
+
+        if (selectedDayIndex !== todayIndex) {
+          elTodayBtn.classList.remove("hidden");
+        } else {
+          elTodayBtn.classList.add("hidden");
+        }
+      }
+
+      function renderHero(state) {
+        const { currentLesson, nextLesson, statusMode, progressPercent, remainingMinutes } = state;
+
+        elStatusCard.classList.toggle("is-live", statusMode === "live");
+        elStatusDot.className = "status-dot";
+
+        if (statusMode === "live" && currentLesson) {
+          elStatusDot.classList.add("live");
+          elStatusLabel.textContent = "Идёт урок";
+          elStatusSubject.textContent = currentLesson.subject;
+          elStatusMeta.textContent = `${currentLesson.start}–${currentLesson.end} • Каб. ${currentLesson.room} (ост. ${remainingMinutes} мин)`;
+          elProgressWrap.classList.remove("hidden");
+          elProgressBar.style.width = `${progressPercent.toFixed(1)}%`;
+        } else if ((statusMode === "break" || statusMode === "before") && nextLesson) {
+          elStatusDot.classList.add("upcoming");
+          elStatusLabel.textContent = statusMode === "break" ? "Перемена" : "До начала";
+          elStatusSubject.textContent = nextLesson.subject;
+          elStatusMeta.textContent = `В ${nextLesson.start} (через ${remainingMinutes} мин)`;
+          elProgressWrap.classList.add("hidden");
+        } else if (statusMode === "finished") {
+          elStatusLabel.textContent = "Статус дня";
+          elStatusSubject.textContent = "Уроки завершены";
+          elStatusMeta.textContent = "На сегодня занятий больше нет";
+          elProgressWrap.classList.add("hidden");
+        } else {
+          elStatusLabel.textContent = "Статус дня";
+          elStatusSubject.textContent = "Выходной";
+          elStatusMeta.textContent = "Сегодня уроков нет";
+          elProgressWrap.classList.add("hidden");
+        }
+
+        if (nextLesson) {
+          elNextRoomNumber.textContent = nextLesson.room;
+          elNextRoomInfo.textContent = `${nextLesson.subject} • в ${nextLesson.start}`;
+        } else {
+          elNextRoomNumber.textContent = "—";
+          elNextRoomInfo.textContent = statusMode === "weekend" ? "Занятий нет" : "Больше уроков нет";
+        }
+      }
+
+      function renderDayTabs(todayIndex) {
+        elDaysTabs.innerHTML = DAYS_SHORT.map((label, idx) => {
+          const isActive = idx === selectedDayIndex;
+          const isToday = idx === todayIndex;
+          return `
+            <button
+              type="button"
+              role="tab"
+              aria-selected="${isActive}"
+              class="day-tab${isActive ? " active" : ""}"
+              data-day="${idx}"
+            >
+              <span>${label}</span>
+              ${isToday ? '<span class="today-indicator" aria-hidden="true"></span>' : ""}
+            </button>
+          `;
+        }).join("");
+      }
+
+      function renderLessonsList(state, force = false) {
+        const { todayIndex, nowSec, currentLesson, nextLesson } = state;
+        const isViewingToday = selectedDayIndex === todayIndex;
+        const dayLessons = schedule[selectedDayIndex] || [];
+
+        const signature = JSON.stringify({
+          selectedDayIndex,
+          todayIndex,
+          isEditMode,
+          currentId: currentLesson ? currentLesson.id : null,
+          nextId: nextLesson ? nextLesson.id : null,
+          lessons: dayLessons
+        });
+
+        if (!force && signature === lastRenderSignature) return;
+        lastRenderSignature = signature;
+
+        elSelectedDayTitle.textContent = isViewingToday
+          ? `Сегодня • ${DAYS_FULL[selectedDayIndex]}`
+          : DAYS_FULL[selectedDayIndex];
+
+        elEditModeBtn.classList.toggle("active", isEditMode);
+        elEditModeBtn.setAttribute("aria-pressed", String(isEditMode));
+        elEditBtnText.textContent = isEditMode ? "Готово" : "Изменить";
+        elAddLessonBtn.classList.toggle("hidden", !isEditMode);
+        elResetBtn.classList.toggle("hidden", !isEditMode);
+
+        if (dayLessons.length === 0) {
+          elLessonsList.innerHTML = `
+            <div class="lesson-card empty-state">
+              <div style="width:100%">На этот день уроков нет</div>
+            </div>
+          `;
+          return;
+        }
+
+        elLessonsList.innerHTML = dayLessons
+          .map((lesson, idx) => {
+            const isCurrent = isViewingToday && currentLesson && currentLesson.id === lesson.id;
+            const isNext = isViewingToday && nextLesson && nextLesson.id === lesson.id;
+            const isPast = isViewingToday && !isCurrent && nowSec >= timeToSeconds(lesson.end);
+
+            const cardClasses = [
+              "lesson-card",
+              isCurrent ? "is-current" : "",
+              isNext ? "is-next" : "",
+              isPast ? "is-past" : ""
+            ]
+              .filter(Boolean)
+              .join(" ");
+
+            let badgeHtml = "";
+            if (isCurrent) {
+              badgeHtml = '<span class="badge badge-live">Идёт сейчас</span>';
+            } else if (isNext) {
+              badgeHtml = '<span class="badge badge-next">Следующий</span>';
+            }
+
+            const editControlsHtml = isEditMode
+              ? `
+                <div class="card-edit-actions">
+                  <button type="button" class="action-icon-btn edit" data-action="edit" data-id="${escapeHtml(lesson.id)}" aria-label="Редактировать урок">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 20h9"></path>
+                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                    </svg>
+                  </button>
+                  <button type="button" class="action-icon-btn delete" data-action="delete" data-id="${escapeHtml(lesson.id)}" aria-label="Удалить урок">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                      <path d="M10 11v6"></path>
+                      <path d="M14 11v6"></path>
+                    </svg>
+                  </button>
+                </div>
+              `
+              : "";
+
+            return `
+              <article class="${cardClasses}" style="animation-delay: ${Math.min(idx * 35, 210)}ms">
+                <div class="lesson-time">
+                  <span class="time-start">${escapeHtml(lesson.start)}</span>
+                  <span class="time-end">${escapeHtml(lesson.end)}</span>
+                </div>
+                <div class="lesson-main">
+                  <div class="lesson-badges">
+                    <span class="lesson-num">${idx + 1} урок</span>
+                    ${badgeHtml}
+                  </div>
+                  <div class="lesson-subject">${escapeHtml(lesson.subject)}</div>
+                </div>
+                <div class="lesson-right">
+                  <span class="room-pill">Каб. ${escapeHtml(lesson.room)}</span>
+                  ${editControlsHtml}
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      function updateAll(forceList = false) {
+        const now = new Date();
+        const state = getRealtimeState(now);
+        renderHeader(now, state.todayIndex);
+        renderHero(state);
+        renderDayTabs(state.todayIndex);
+        renderLessonsList(state, forceList);
+      }
+
+      function openModal(lesson = null) {
+        elFormError.classList.add("hidden");
+        elFormError.textContent = "";
+
+        if (lesson) {
+          editingLessonId = lesson.id;
+          elModalTitle.textContent = "Редактировать урок";
+          elInputSubject.value = lesson.subject;
+          elInputRoom.value = lesson.room;
+          elInputStart.value = lesson.start;
+          elInputEnd.value = lesson.end;
+        } else {
+          editingLessonId = null;
+          elModalTitle.textContent = "Новый урок";
+          const dayLessons = schedule[selectedDayIndex] || [];
+          if (dayLessons.length > 0) {
+            const last = dayLessons[dayLessons.length - 1];
+            const nextStartSec = timeToSeconds(last.end) + 10 * 60;
+            const nextEndSec = nextStartSec + 45 * 60;
+            elInputStart.value = secondsToTime(nextStartSec);
+            elInputEnd.value = secondsToTime(nextEndSec);
+          } else {
+            elInputStart.value = "08:30";
+            elInputEnd.value = "09:15";
+          }
+          elInputSubject.value = "";
+          elInputRoom.value = "";
+        }
+
+        elModal.classList.remove("hidden");
+        setTimeout(() => elInputSubject.focus(), 50);
+      }
+
+      function secondsToTime(totalSec) {
+        const clamped = Math.min(23 * 3600 + 59 * 60, Math.max(0, totalSec));
+        const h = Math.floor(clamped / 3600);
+        const m = Math.floor((clamped % 3600) / 60);
+        return `${padZero(h)}:${padZero(m)}`;
+      }
+
+      function closeModal() {
+        elModal.classList.add("hidden");
+        editingLessonId = null;
+      }
+
+      function showFormError(message) {
+        elFormError.textContent = message;
+        elFormError.classList.remove("hidden");
+      }
+
+      // Event Listeners
+      elDaysTabs.addEventListener("click", (e) => {
+        const tab = e.target.closest(".day-tab");
+        if (!tab) return;
+        selectedDayIndex = Number(tab.dataset.day);
+        updateAll(true);
+      });
+
+      elTodayBtn.addEventListener("click", () => {
+        selectedDayIndex = getTodayDayIndex(new Date());
+        updateAll(true);
+      });
+
+      elEditModeBtn.addEventListener("click", () => {
+        isEditMode = !isEditMode;
+        updateAll(true);
+      });
+
+      elResetBtn.addEventListener("click", () => {
+        schedule = cloneDefaultSchedule();
+        saveSchedule();
+        updateAll(true);
+      });
+
+      elAddLessonBtn.addEventListener("click", () => {
+        openModal(null);
+      });
+
+      elLessonsList.addEventListener("click", (e) => {
+        const btn = e.target.closest(".action-icon-btn");
+        if (!btn) return;
+
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const dayLessons = schedule[selectedDayIndex] || [];
+
+        if (action === "delete") {
+          schedule[selectedDayIndex] = dayLessons.filter((item) => item.id !== id);
+          saveSchedule();
+          updateAll(true);
+        } else if (action === "edit") {
+          const target = dayLessons.find((item) => item.id === id);
+          if (target) openModal(target);
+        }
+      });
+
+      elCloseModalBtn.addEventListener("click", closeModal);
+      elCancelModalBtn.addEventListener("click", closeModal);
+
+      elModal.addEventListener("click", (e) => {
+        if (e.target === elModal) closeModal();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !elModal.classList.contains("hidden")) {
+          closeModal();
+        }
+      });
+
+      elLessonForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const subject = elInputSubject.value.trim();
+        const room = elInputRoom.value.trim();
+        const start = elInputStart.value;
+        const end = elInputEnd.value;
+
+        if (!subject) {
+          showFormError("Введите название предмета.");
+          return;
+        }
+        if (!room) {
+          showFormError("Укажите номер кабинета.");
+          return;
+        }
+        if (!start || !end) {
+          showFormError("Укажите время начала и окончания урока.");
+          return;
+        }
+        if (timeToSeconds(end) <= timeToSeconds(start)) {
+          showFormError("Время окончания должно быть позже времени начала.");
+          return;
+        }
+
+        const dayLessons = schedule[selectedDayIndex] || [];
+
+        if (editingLessonId) {
+          const idx = dayLessons.findIndex((item) => item.id === editingLessonId);
+          if (idx !== -1) {
+            dayLessons[idx] = { ...dayLessons[idx], subject, room, start, end };
+          }
+        } else {
+          dayLessons.push({
+            id: `lesson_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            subject,
+            room,
+            start,
+            end
+          });
+        }
+
+        sortLessons(dayLessons);
+        schedule[selectedDayIndex] = dayLessons;
+        saveSchedule();
+        closeModal();
+        updateAll(true);
+      });
+
+      // Initial render & real-time ticker
+      updateAll(true);
+      setInterval(() => updateAll(false), 1000);
+    })();
+  </script>
+</body>
+</html>
